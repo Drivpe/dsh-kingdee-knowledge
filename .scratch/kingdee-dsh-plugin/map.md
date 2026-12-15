@@ -1,6 +1,6 @@
 <!-- DSH-FORMAT: md-v1 -->
 <!-- DSH-TITLE: 金蝶社区检索 DSH 插件 -->
-<!-- DSH-STATUS: ready-for-agent -->
+<!-- DSH-STATUS: closed -->
 <!-- DSH-LABELS: wayfinder:map -->
 <!-- DSH-IDEMPOTENCY-KEY: deck-1061003e-5984723 -->
 <!-- DSH-CREATED: 2026-11-23T06:57:23.316Z -->
@@ -91,3 +91,13 @@
 - 进度：20%（2026-11-23T15:15:00+08:00）：票 01 关闭：产品线编号+已证实别名最小表进 skill，业务术语翻译未证实不收录，检索词仍按调用层拆词规范；决策指针与证据笔记已回填。剩余 4 张 grilling 票未开工。
 - 进度：0%（2026-11-23T15:09:41+08:00）：关联修复完成：地图保留 Destination，任务清单与详情均列出 5 张子票；逐张读回均为 open、parent 00、未认领、无阻塞，当前决策进度 0/5，地图保持开放。
 - 进度：0%（2026-11-23T15:07:19+08:00）：关联修复中：原有 0 张子票；按原规划补建 5 张开放子票，父子关系已落盘，正在核对地图清单与面板计数。
+
+## 交接记录（2026-12-15）
+
+- `/to-spec`：已生成 — [spec.md](../dsh-kingdee-knowledge/spec.md)（status: ready-for-agent；目录按用户选定的 `.scratch/dsh-kingdee-knowledge/`）。
+- `/to-tickets`：已拆分 — 9 张实施票落盘在 `.scratch/dsh-kingdee-knowledge/issues/01` 至 `09`（用户已确认拆法与阻塞边）。
+- 本图两条探索路线（插件图 5 票 + core-ts 图 4 票）已汇入同一份规格；core-ts 图已关闭并写探索结论。后续施工按实施票 `01`（无阻塞）起步。
+
+## 总结评论（2026-12-15）
+
+本图五张决策票全部关闭，路线走清。规格已落盘 `.scratch/dsh-kingdee-knowledge/spec.md`（ready-for-agent），并拆出 9 张实施票（`.scratch/dsh-kingdee-knowledge/issues/01`-`09`，阻塞边已写明）；core-ts 图已关闭、结论并入本规格。本图按 wayfinder 交接规则关闭，后续实施从 `01` 开始。
