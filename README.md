@@ -16,8 +16,8 @@
 
 1. 打开 DSH 左侧栏 **Plugins（插件）**，点击右上角 **Add plugin（添加插件）**。
 2. 输入本仓库 Git 地址（任选一种写法）：
-   - `github:Drivpe/kingdee-knowledge-kit`
-   - `git+https://github.com/Drivpe/kingdee-knowledge-kit.git`
+   - `github:Drivpe/dsh-kingdee-knowledge`
+   - `git+https://github.com/Drivpe/dsh-kingdee-knowledge.git`
 3. 确认安装并启用即可生效（无需手动编译，无需批准构建脚本）。
 
 > 本地开发调试也可在 **Add plugin** 中直接填写本机仓库的绝对路径。
