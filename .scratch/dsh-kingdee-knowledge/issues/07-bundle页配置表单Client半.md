@@ -1,3 +1,9 @@
+<!-- DSH-FORMAT: md-v1 -->
+<!-- DSH-PARENT: 00 -->
+<!-- DSH-BLOCKED-BY: 06 -->
+<!-- DSH-LABELS: ready-for-agent -->
+<!-- DSH-IDEMPOTENCY-KEY: dsh-kingdee-knowledge-issue-07 -->
+<!-- DSH-CREATED: 2026-12-15T07:00:00.000Z -->
 # 07: bundle 页配置表单（Client 半）
 
 **What to build:** 实现 Client 半，在 Plugins 页 bundle 页显示插件自带配置表单，并通过 configEditor 写回配置。

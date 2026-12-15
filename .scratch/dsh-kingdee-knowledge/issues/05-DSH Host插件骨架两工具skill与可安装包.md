@@ -1,3 +1,9 @@
+<!-- DSH-FORMAT: md-v1 -->
+<!-- DSH-PARENT: 00 -->
+<!-- DSH-BLOCKED-BY: 02, 03 -->
+<!-- DSH-LABELS: ready-for-agent -->
+<!-- DSH-IDEMPOTENCY-KEY: dsh-kingdee-knowledge-issue-05 -->
+<!-- DSH-CREATED: 2026-12-15T07:00:00.000Z -->
 # 05: DSH Host 插件骨架：两工具 + skill + 可安装包
 
 **What to build:** 在同一个 package 内完成 DSH Host 插件入口与可构建、可本地链接安装的包骨架。

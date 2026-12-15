@@ -1,3 +1,9 @@
+<!-- DSH-FORMAT: md-v1 -->
+<!-- DSH-PARENT: 00 -->
+<!-- DSH-BLOCKED-BY: 05 -->
+<!-- DSH-LABELS: ready-for-agent -->
+<!-- DSH-IDEMPOTENCY-KEY: dsh-kingdee-knowledge-issue-06 -->
+<!-- DSH-CREATED: 2026-12-15T07:00:00.000Z -->
 # 06: 进程内缓存 + 5 项 volatile Config
 
 **What to build:** 实现插件层进程内缓存与 5 项可配置参数。

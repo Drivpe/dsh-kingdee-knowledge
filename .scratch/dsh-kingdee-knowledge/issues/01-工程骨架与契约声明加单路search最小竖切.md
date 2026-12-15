@@ -1,3 +1,8 @@
+<!-- DSH-FORMAT: md-v1 -->
+<!-- DSH-PARENT: 00 -->
+<!-- DSH-LABELS: ready-for-agent -->
+<!-- DSH-IDEMPOTENCY-KEY: dsh-kingdee-knowledge-issue-01 -->
+<!-- DSH-CREATED: 2026-12-15T07:00:00.000Z -->
 # 01: 工程骨架 + 契约声明 + 单路 search 最小竖切
 
 **What to build:** 建立单包插件工程的 TS 骨架，自带 contract.json 副本作为单一真源，并在 core 公共入口 `search(keywords, product)` 跑通「单路检索 → 归一 → 清单投影 → 规范 JSON」最小竖切。

@@ -1,6 +1,10 @@
+<!-- DSH-FORMAT: md-v1 -->
+<!-- DSH-TITLE: 规格：金蝶社区检索 DSH 插件（TS 核心 + DSH 适配单包） -->
+<!-- DSH-STATUS: ready-for-agent -->
+<!-- DSH-LABELS: ready-for-agent -->
+<!-- DSH-IDEMPOTENCY-KEY: dsh-kingdee-knowledge-spec -->
+<!-- DSH-CREATED: 2026-12-15T07:00:00.000Z -->
 # 规格：金蝶社区检索 DSH 插件（TS 核心 + DSH 适配单包）
-
-Status: ready-for-agent
 
 ## Problem Statement
 
@@ -137,3 +141,4 @@ Status: ready-for-agent
 - 旧行为基线位于旧内核仓 `tests/baseline/public-behavior-baseline.json`（84,803 B / 41 场景），旧离线回归实跑 51 条；两者仅作参考，不作硬判据。
 - 领域词汇沿用旧内核契约用语：清单（manifest）、帖子级条目、深读（read/detail）、链接政策、回答条数截断、truncated 两值枚举、假 200、five-state 上游失败分类、产品线编号。
 - 本仓当前不是 git 仓（2026-12-15 初始化）；规格与实施票放在 `.scratch/dsh-kingdee-knowledge/` 下。
+- 已拆成 9 张实施 issue：`.scratch/dsh-kingdee-knowledge/issues/01`–`09`（拆法与阻塞边已由用户确认）。

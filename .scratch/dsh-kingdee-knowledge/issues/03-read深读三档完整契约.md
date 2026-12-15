@@ -1,3 +1,9 @@
+<!-- DSH-FORMAT: md-v1 -->
+<!-- DSH-PARENT: 00 -->
+<!-- DSH-BLOCKED-BY: 01 -->
+<!-- DSH-LABELS: ready-for-agent -->
+<!-- DSH-IDEMPOTENCY-KEY: dsh-kingdee-knowledge-issue-03 -->
+<!-- DSH-CREATED: 2026-12-15T07:00:00.000Z -->
 # 03: read 深读三档完整契约
 
 **What to build:** 实现 `read(id, kind)` 的 knowledge / question / article 三档深读与完整对外契约。

@@ -1,3 +1,9 @@
+<!-- DSH-FORMAT: md-v1 -->
+<!-- DSH-PARENT: 00 -->
+<!-- DSH-BLOCKED-BY: 05 -->
+<!-- DSH-LABELS: ready-for-agent -->
+<!-- DSH-IDEMPOTENCY-KEY: dsh-kingdee-knowledge-issue-08 -->
+<!-- DSH-CREATED: 2026-12-15T07:00:00.000Z -->
 # 08: kingdee_read 16000 字符结构截断 + 标记
 
 **What to build:** 为 `kingdee_read` 实现 16000 字符（配置可调）的结构化最小安全网截断，并补充分级截断标记。

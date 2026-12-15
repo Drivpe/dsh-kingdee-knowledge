@@ -1,3 +1,9 @@
+<!-- DSH-FORMAT: md-v1 -->
+<!-- DSH-PARENT: 00 -->
+<!-- DSH-BLOCKED-BY: 01 -->
+<!-- DSH-LABELS: ready-for-agent -->
+<!-- DSH-IDEMPOTENCY-KEY: dsh-kingdee-knowledge-issue-02 -->
+<!-- DSH-CREATED: 2026-12-15T07:00:00.000Z -->
 # 02: search 多路清单完整契约
 
 **What to build:** 补全 search 的多路检索与清单完整对外契约：每词一路、逐字逐序发送、去重与上限、保序、帖子级合并、并发部分失败、错误分类全量。
