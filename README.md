@@ -24,6 +24,20 @@
 
 ## WorkBuddy / 通用 MCP 一键接入
 
+### 方式一：复制提示词让 AI 自动安装（最省事，推荐分发）
+
+直接把下面这段话发给同事，复制到 WorkBuddy（或 Claude Code / Cursor）对话框发送即可自动完成配置与验证：
+
+```text
+帮我安装并配置金蝶云社区检索工具（仓库 https://github.com/Drivpe/dsh-kingdee-knowledge）：
+1. 检查本机 Node.js（需要 >= 22）和 npx 是否可用，如未安装先引导我安装 Node.js 22+；
+2. 将 MCP Server `kingdee-knowledge` 写入我的 MCP 配置：command 为 `npx`，args 为 `["-y", "github:Drivpe/dsh-kingdee-knowledge"]`；
+3. 下载仓库里的 `SKILL.md`（https://raw.githubusercontent.com/Drivpe/dsh-kingdee-knowledge/main/SKILL.md）并导入为本地 Skill `kingdee-knowledge`；
+4. 完成后调用 `kingdee_search` 检索“凭证审核”验证安装是否生效。
+```
+
+### 方式二：手动粘贴 MCP 配置
+
 本包同时内置零依赖 stdio MCP 入口（`lib/mcp.js`），可在 WorkBuddy、Claude Code、Cursor 等支持 MCP 的客户端中免克隆一键接入，直接注册 `kingdee_search` 与 `kingdee_read` 两个工具：
 
 ```json
