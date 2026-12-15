@@ -2,6 +2,7 @@ export const VIP = 'https://vip.kingdee.com'
 const HDRS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/152.0.0.0',
   Accept: 'application/json',
+  'Accept-Language': 'zh-CN,zh;q=0.9',
 }
 const MAX_KEYWORDS = 7
 const MAX_TEXT_LEN = 100
