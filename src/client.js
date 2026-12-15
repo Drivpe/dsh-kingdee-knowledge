@@ -65,12 +65,7 @@ window.__ModuleLoader__.load({
     exports.apply = function apply(ctx) {
       ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'kingdee-knowledge: locales')
       const form = new SettingsFormModel(ctx.configForms.get(ENTRY_ID), FIELDS.map(k => settingsNumberField(k)))
-      const store = form.bind(() => ({
-        ...form.shell(),
-        defaultProductId: form.field('defaultProductId'),
-        cacheTtlS: form.field('cacheTtlS'),
-        readMaxChars: form.field('readMaxChars'),
-      }))
+      const store = form.bind(() => ({ ...form.shell(), ...Object.fromEntries(FIELDS.map(k => [k, form.field(k)])) }))
       ctx.effect(() => () => form.dispose(), 'kingdee-knowledge: form')
       ctx.effect(() => ctx.configForms.whileServed([ENTRY_ID], () => ctx.slots.inject('plugins.bundle.config', () =>
         ctx.slots.register({

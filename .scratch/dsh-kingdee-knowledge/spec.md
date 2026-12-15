@@ -10,7 +10,7 @@
 
 ## Problem Statement
 
-用户在 DSH 对话中询问金蝶产品（星空旗舰版、苍穹、星空企业版/标准版、星空二开问答专区等）的问题时，需要 AI 主动检索金蝶云社区、挑选帖子、阅读全文并给出带可点原文链接的回答。旧方案把 Python 3,200 行内核里的动态契约投影、五态错误分类、令牌桶限速、多页翻页并发框架、84KB 基线夹具全部搬入 TS，导致体量过大、复杂度失控。本规格将其收敛为一个零运行时依赖、总代码 ~250 行的极简 DSH 单包插件 `dsh-kingdee-knowledge`。
+用户在 DSH 对话中询问金蝶产品（星空旗舰版、苍穹、星空企业版/标准版、星空二开问答专区等）的问题时，需要 AI 主动检索金蝶云社区、挑选帖子、阅读全文并给出带可点原文链接的回答。旧方案把 Python 3,200 行内核里的动态契约投影、五态错误分类、令牌桶限速、多页翻页并发框架、84KB 基线夹具全部搬入 TS，导致体量过大、复杂度失控。本规格将其收敛为一个零第三方运行时依赖（仅声明 DSH 宿主可选 `peerDependencies`）、总代码 ~350 行的极简 DSH 单包插件 `dsh-kingdee-knowledge`。
 
 ## Solution
 
@@ -18,8 +18,8 @@
 
 1. **核心层 `src/core.ts`（~130–160 行）**：
    - 导出 `search(keywords, opts)` / `read(id, kind, opts)` / `clearCache()`。
-   - **上游硬规则保留**：100 原始字符硬闸（超限抛错，避免上游假 200）、假 200 检测（HTTP 200 但 body 带 `errorCode` 抛错）、最多 7 词并发、产品线默认 93 且 `0` 时省略 `productIds[0]`、按给词顺序 + 路内名次去重保序、同帖多回答合并、问答长链接 `/questions/<qid>/answers/<aid>`（采纳优先 → 首条非空，绝不拼死链短形式）、HTML 纯文本化。
-   - **`read` 简化**：支持 `knowledge` / `question` / `article`；`question` 拉取问题正文 + 第 1 页回答（采纳优先排序）+ 最多展开前 5 条回答详情（局部失败保留已取回数据）；超 `maxChars`（默认 16000）直接做简单字符截断并标注 `charTruncated: true`。
+   - **上游硬规则保留**：100 原始字符硬闸（超限抛错，避免上游假 200）、假 200 检测（HTTP 200 但 body 带非空 `errorCode` 抛错，含 `0`）、最多 7 词并发（去重后超 7 词抛错）、产品线默认 93 且 `0` 时省略 `productIds[0]`、按给词顺序 + 路内名次去重保序、同帖多回答合并、问答长链接 `/questions/<qid>/answers/<aid>`（采纳优先 → 首条非空，绝不拼死链短形式）、HTML 纯文本化。
+   - **`read` 简化**：支持 `knowledge` / `question` / `article`；`question` 拉取问题正文 + 第 1 页回答（采纳优先排序）+ 最多展开前 5 条回答详情（局部失败保留已取回数据，并附加 `truncated: 'upstream_error'` 与 `answersError`）；序列化结果超 `maxChars`（默认 16000）时截断正文并按需裁剪尾部回答，同时标注 `charTruncated: true`。
    - **内存缓存（~15 行）**：`Map<key, { promise, exp }>`，默认 TTL 120s（0=关闭）、上限 256 条 FIFO 淘汰，同时覆盖 `search` 与 `read`；失败自动删键不缓存；同键并发自然单飞合并。
    - **已砍除**：`contract.json` 动态投影、`other` 档与 `otherSkipped`、`scanNote`/`stats`/`hitRoutes`、五态错误分类、令牌桶限速、多页翻页并发、`global`/`sorts_type`、84KB 基线夹具。
 

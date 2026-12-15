@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { clearCache, composeUrl, html2text, read, search } from '../lib/core.js'
 
@@ -47,12 +49,25 @@ test('search product=0 omits productIds[0]', async () => {
   assert.equal(seenUrl.includes('productIds'), false)
 })
 
-test('search rejects >100 char keyword and fake-200 errorCode', async () => {
+test('search rejects >100 char keyword, >7 keywords, and fake-200 errorCode (including 0)', async () => {
   clearCache()
   await assert.rejects(() => search(['a'.repeat(101)], { fetch: async () => okJson({}) }), /QueryTooLong/)
   await assert.rejects(
+    () => search(['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8'], { fetch: async () => okJson({ content: [] }) }),
+    /TooManyKeywords/,
+  )
+  // Duplicate keywords collapsing to <= 7 should still pass
+  const deduped = await search(['k1', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7'], {
+    cacheTtlS: 0, fetch: async () => okJson({ content: [] }),
+  })
+  assert.equal(deduped.keywords.length, 7)
+  await assert.rejects(
     () => search(['ok'], { cacheTtlS: 0, fetch: async () => okJson({ errorCode: 409, message: 'too long' }) }),
     /UpstreamError 409/,
+  )
+  await assert.rejects(
+    () => search(['zero'], { cacheTtlS: 0, fetch: async () => okJson({ errorCode: 0, message: 'falsy code' }) }),
+    /UpstreamError 0/,
   )
 })
 
@@ -94,9 +109,70 @@ test('read question sorts adopted first, expands details, and clips by maxChars'
   assert.equal(res.answers[0].id, 'A2')
   assert.equal(res.answers[0].contentText, '采纳回答完整正文内容')
   assert.equal(res.truncated, 'upstream_error')
+  assert.match(res.answersError, /UpstreamError 500/)
 
   const clipped = await read('Q9', 'question', { fetch: fakeFetch, cacheTtlS: 0, maxChars: 120 })
   assert.equal(clipped.charTruncated, true)
+})
+
+test('read question preserves question and bestAnswer when page-1 answers fetch fails', async () => {
+  clearCache()
+  const fakeFetch = async (url) => {
+    if (url.endsWith('/api/questions/Q10')) {
+      return okJson({
+        title: '回答页失败测试',
+        description: '<p>问题正文</p>',
+        isSolved: true,
+        answers: 4,
+        bestAnswer: [{ id: 'B1', isAdopt: 'true', content: '<p>最佳回答</p>' }],
+      })
+    }
+    return okJson({ errorCode: 503, message: 'answers unavailable' })
+  }
+  const res = await read('Q10', 'question', { fetch: fakeFetch, cacheTtlS: 0 })
+  assert.equal(res.title, '回答页失败测试')
+  assert.equal(res.contentText, '问题正文')
+  assert.equal(res.bestAnswer?.id, 'B1')
+  assert.equal(res.url, 'https://vip.kingdee.com/questions/Q10/answers/B1')
+  assert.deepEqual(res.answers, [])
+  assert.equal(res.truncated, 'upstream_error')
+  assert.match(res.answersError, /UpstreamError 503/)
+})
+
+test('read supports knowledge and article kinds with charTruncated', async () => {
+  clearCache()
+  const fakeFetch = async (url) => {
+    if (url.endsWith('/knowledgeapi/knowledge/K1')) {
+      return okJson({
+        title: '知识标题',
+        content: `<p>${'正文内容'.repeat(50)}</p>`,
+        products: [{ name: '星空旗舰版' }],
+        updatedAt: '2026-01-01',
+      })
+    }
+    if (url.endsWith('/api/articles/AR1')) {
+      return okJson({
+        title: '文章标题',
+        content: '<p>社区文章正文</p>',
+        classifies: [{ name: '苍穹' }],
+        updatedAt: '2026-01-02',
+      })
+    }
+    throw new Error(`unexpected url: ${url}`)
+  }
+  const k = await read('K1', 'knowledge', { fetch: fakeFetch, cacheTtlS: 0, maxChars: 80 })
+  assert.equal(k.type, 'knowledge')
+  assert.equal(k.url, 'https://vip.kingdee.com/knowledge/K1')
+  assert.deepEqual(k.products, ['星空旗舰版'])
+  assert.equal(k.charTruncated, true)
+  assert.ok(k.contentText.length <= 80)
+
+  const a = await read('AR1', 'article', { fetch: fakeFetch, cacheTtlS: 0 })
+  assert.equal(a.type, 'article')
+  assert.equal(a.url, 'https://vip.kingdee.com/article/AR1')
+  assert.equal(a.contentText, '社区文章正文')
+  assert.deepEqual(a.products, ['苍穹'])
+  assert.equal(a.charTruncated, undefined)
 })
 
 test('in-memory cache deduplicates concurrent calls, caches hits, and skips failures', async () => {
@@ -133,7 +209,7 @@ test('composeUrl never falls back to broken short question url and html2text str
 })
 
 test('client.js registers plugins.bundle.config slot for dsh-kingdee-knowledge', () => {
-  const src = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+  const src = readFileSync(new URL('../src/client.js', import.meta.url), 'utf8')
   let loaded = null
   const sandbox = { window: { __ModuleLoader__: { load(def) { loaded = def } } } }
   vm.runInNewContext(src, sandbox)
@@ -200,4 +276,42 @@ test('host index.js exports Config and registers kingdee_search, kingdee_read, a
   assert.equal(list[0].name, 'kingdee-knowledge')
   const def = await provider.get(list[0])
   assert.ok(def.content.includes('93'))
+})
+
+test('mcp.js handles initialize, ping, tools/list, and tools/call errors over stdio', async () => {
+  const mcpPath = fileURLToPath(new URL('../lib/mcp.js', import.meta.url))
+  const child = spawn(process.execPath, [mcpPath], { stdio: ['pipe', 'pipe', 'pipe'] })
+  const responses = []
+  let buf = ''
+  child.stdout.setEncoding('utf8')
+  child.stdout.on('data', chunk => {
+    buf += chunk
+    for (const line of buf.split('\n').slice(0, -1)) {
+      if (line.trim()) responses.push(JSON.parse(line))
+    }
+    buf = buf.slice(buf.lastIndexOf('\n') + 1)
+  })
+  const reqs = [
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '0' } } },
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 2, method: 'ping' },
+    { jsonrpc: '2.0', id: 3, method: 'tools/list' },
+    { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'kingdee_search', arguments: { keywords: ['1', '2', '3', '4', '5', '6', '7', '8'] } } },
+    { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'nonexistent', arguments: {} } },
+  ]
+  for (const r of reqs) child.stdin.write(`${JSON.stringify(r)}\n`)
+  child.stdin.end()
+  await new Promise((resolve, reject) => {
+    child.on('error', reject)
+    child.on('close', code => code === 0 ? resolve() : reject(new Error(`exit ${code}`)))
+  })
+  assert.equal(responses.length, 5)
+  const byId = new Map(responses.map(r => [r.id, r]))
+  assert.equal(byId.get(1).result.protocolVersion, '2025-03-26')
+  assert.equal(byId.get(1).result.serverInfo.name, 'dsh-kingdee-knowledge')
+  assert.deepEqual(byId.get(2).result, {})
+  assert.deepEqual(byId.get(3).result.tools.map(t => t.name), ['kingdee_search', 'kingdee_read'])
+  assert.equal(byId.get(4).result.isError, true)
+  assert.match(byId.get(4).result.content[0].text, /TooManyKeywords/)
+  assert.equal(byId.get(5).error.code, -32602)
 })

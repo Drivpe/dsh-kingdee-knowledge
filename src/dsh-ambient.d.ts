@@ -8,3 +8,13 @@ declare module '@deepseek-ai/schemastery' {
   const z: any
   export default z
 }
+declare module 'node:readline' {
+  export function createInterface(opts: { input: unknown; crlfDelay?: number }): {
+    on(event: 'line', cb: (line: string) => void): void
+  }
+}
+declare const process: {
+  env: Record<string, string | undefined>
+  stdin: unknown
+  stdout: { write(chunk: string): boolean }
+}

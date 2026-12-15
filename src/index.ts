@@ -37,6 +37,7 @@ const SKILL_MD = `# 金蝶云社区检索规范
 const readCfg = <T>(v: any, fallback: T): T => (typeof v?.get === 'function' ? v.get() : v) ?? fallback
 
 export function apply(ctx: any, config: any = {}): void {
+  const ttl = () => readCfg(config.cacheTtlS, 120)
   ctx.tools.register(defineTool({
     name: 'kingdee_search',
     description: '检索金蝶云社区（清单阶段）。支持多关键词并发（最多 7 个，每个 <= 100 字符），返回标题、摘要与可点原文链接。默认产品线 93（星空旗舰版），可选 87(苍穹)/1(星空企业版)/2(二开问答)/0(不过滤)。',
@@ -45,11 +46,8 @@ export function apply(ctx: any, config: any = {}): void {
       product: { type: 'integer', description: '产品线编号：93(默认星空旗舰)/87(苍穹)/1(星空企业版)/2(二开问答)/0(不过滤)' },
     },
     output: { schema: { type: 'json' }, render: (_args: any, value: any) => [{ type: 'text', text: JSON.stringify(value) }] },
-    async execute(args: { keywords: string[]; product?: number }) {
-      const product = args.product ?? readCfg(config.defaultProductId, 93)
-      const cacheTtlS = readCfg(config.cacheTtlS, 120)
-      return search(args.keywords, { product, cacheTtlS })
-    },
+    execute: (args: { keywords: string[]; product?: number }) =>
+      search(args.keywords, { product: args.product ?? readCfg(config.defaultProductId, 93), cacheTtlS: ttl() }),
   }))
 
   ctx.tools.register(defineTool({
@@ -60,11 +58,8 @@ export function apply(ctx: any, config: any = {}): void {
       kind: { type: 'string', enum: ['knowledge', 'question', 'article'], required: true, description: '条目类型' },
     },
     output: { schema: { type: 'json' }, render: (_args: any, value: any) => [{ type: 'text', text: JSON.stringify(value) }] },
-    async execute(args: { id: string; kind: Kind }) {
-      const cacheTtlS = readCfg(config.cacheTtlS, 120)
-      const maxChars = readCfg(config.readMaxChars, 16000)
-      return read(args.id, args.kind, { cacheTtlS, maxChars })
-    },
+    execute: (args: { id: string; kind: Kind }) =>
+      read(args.id, args.kind, { cacheTtlS: ttl(), maxChars: readCfg(config.readMaxChars, 16000) }),
   }))
 
   const candidate = {
