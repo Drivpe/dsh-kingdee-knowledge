@@ -1,0 +1,59 @@
+# dsh-kingdee-knowledge
+
+极简、零运行时依赖的金蝶云社区检索 DSH 单包插件，让 AI 在对话中主动检索金蝶官方知识库、问答帖与社区文章，阅读全文并给出带可点原文链接的回答。
+
+## 核心能力
+
+- **两个 AI 工具**：
+  - `kingdee_search`：支持最多 7 路关键词并发检索，按给词顺序 + 上游名次去重保序，同帖多回答自动合并，问答自动拼出可点长链接，支持产品线过滤与上游假 200 / 100 字硬闸识别。
+  - `kingdee_read`：读取 `knowledge`、`question`、`article` 全文纯文本；问答自动按采纳优先排序并展开前 5 条回答详情，支持超长字符截断。
+- **内置 `kingdee-knowledge` Skill**：自动引导 AI 识别金蝶产品线、按区分度拆词、先搜后读并附带原文链接。
+- **进程内内存缓存**：默认 120 秒 TTL、上限 256 条，同时覆盖 `search` 与 `read`；并发相同请求自动单飞合并，失败不缓存。
+- **前台配置表单**：在 DSH 的 **Plugins** 页本插件详情中可直接调整 3 项参数，保存后原地生效，无需重启。
+- **极致精简**：核心 + Host 插件 + Client 表单总计约 350 行代码，零运行时依赖，预构建产物 `lib/` 随仓库提供，支持 Git 免构建直装。
+
+## 快速安装（Git 安装）
+
+1. 打开 DSH 左侧栏 **Plugins（插件）**，点击右上角 **Add plugin（添加插件）**。
+2. 输入本仓库 Git 地址（任选一种写法）：
+   - `github:Drivpe/kingdee-knowledge-kit`
+   - `git+https://github.com/Drivpe/kingdee-knowledge-kit.git`
+3. 确认安装并启用即可生效（无需手动编译，无需批准构建脚本）。
+
+> 本地开发调试也可在 **Add plugin** 中直接填写本机仓库的绝对路径。
+
+## 前台配置项
+
+在 DSH **Plugins** 页点击 **金蝶云社区检索**，可在详情页直接修改以下 3 项配置（均为实时生效）：
+
+| 配置项 | 默认值 | 说明 |
+| --- | --- | --- |
+| 默认产品线编号 (`defaultProductId`) | `93` | 未显式指定产品线时的默认过滤值（见下表） |
+| 内存缓存时长 (`cacheTtlS`) | `120` | 单位秒；设为 `0` 关闭缓存 |
+| 全文截断上限 (`readMaxChars`) | `16000` | 单篇 `kingdee_read` 返回体超过该字符数时截断尾部 |
+
+### 产品线编号表
+
+| 编号 | 产品线 |
+| --- | --- |
+| `93` | 金蝶云·星空旗舰版（默认） |
+| `87` | 金蝶云·苍穹 |
+| `1` | 金蝶云·星空企业版 / 标准版 |
+| `2` | 星空侧二开问答专区 |
+| `0` | 不过滤产品线（跨产品检索时使用） |
+
+## 使用前提与限制
+
+- **Skill 可见性**：`kingdee-knowledge` skill 需要当前对话所选 preset 挂载了 `@deepseek-ai/dsh-tool-skill`（`standard`、`ptc`、`cordis` 支持；`minimal` 与 `chat` 不含 skill 工具，但仍可手动让 AI 调用 `kingdee_search` / `kingdee_read`）。
+- **版本要求**：Node.js `>= 22`，DSH `>= 0.3.0-rc.2 < 0.4.0-0`。
+- **失败策略**：上游报错、超时或关键词超过 100 字符时直接返回明确错误，不静默降级、不自动编造链接。
+
+## 本地开发
+
+```bash
+pnpm install
+pnpm build   # 编译 src/core.ts、src/index.ts 并同步 src/client.js 到 lib/
+pnpm test    # 运行 Node 内置测试（mock 上游，零网络请求）
+```
+
+> 推送到 Git 供他人安装前，请先执行 `pnpm build` 确保 `lib/` 产物为最新并一并提交。

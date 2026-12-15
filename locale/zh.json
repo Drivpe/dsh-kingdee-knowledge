@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "金蝶云社区检索",
+    "description": "为 AI 提供金蝶云社区检索（kingdee_search）、全文读取（kingdee_read）与检索规范 skill，带内存缓存与前台配置。"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Kingdee community search",
+    "description": "Provides kingdee_search, kingdee_read, and the kingdee-knowledge skill for searching Kingdee Cloud community with in-memory caching and UI config."
+  }
+}

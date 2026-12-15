@@ -1,0 +1,7 @@
+- insert:
+    - id: kingdee-knowledge
+      name: dsh-kingdee-knowledge
+      config:
+        defaultProductId: 93
+        cacheTtlS: 120
+        readMaxChars: 16000
