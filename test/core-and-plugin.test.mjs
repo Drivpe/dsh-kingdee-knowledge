@@ -271,11 +271,14 @@ test('host index.js exports Config and registers kingdee_search, kingdee_read, a
     readMaxChars: { get: () => 16000 },
   })
   assert.deepEqual(tools.map(t => t.name), ['kingdee_search', 'kingdee_read'])
+  const { TOOLS } = await import('../lib/tools.js')
+  assert.deepEqual(tools.map(t => t.parameters), TOOLS.map(t => t.inputSchema))
   const provider = providerFactory()
   const list = await provider.list()
   assert.equal(list[0].name, 'kingdee-knowledge')
   const def = await provider.get(list[0])
   assert.ok(def.content.includes('93'))
+  assert.ok(def.content.startsWith('# 金蝶云社区检索规范'))
 })
 
 test('mcp.js handles initialize, ping, tools/list, and tools/call errors over stdio', async () => {
@@ -311,6 +314,7 @@ test('mcp.js handles initialize, ping, tools/list, and tools/call errors over st
   assert.equal(byId.get(1).result.serverInfo.name, 'dsh-kingdee-knowledge')
   assert.deepEqual(byId.get(2).result, {})
   assert.deepEqual(byId.get(3).result.tools.map(t => t.name), ['kingdee_search', 'kingdee_read'])
+  assert.deepEqual(byId.get(3).result.tools.map(t => t.inputSchema.required), [['keywords'], ['id', 'kind']])
   assert.equal(byId.get(4).result.isError, true)
   assert.match(byId.get(4).result.content[0].text, /TooManyKeywords/)
   assert.equal(byId.get(5).error.code, -32602)

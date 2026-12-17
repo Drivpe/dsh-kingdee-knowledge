@@ -10,7 +10,7 @@
 - **内置 `kingdee-knowledge` Skill**：自动引导 AI 识别金蝶产品线、按区分度拆词、先搜后读并附带原文链接。
 - **进程内内存缓存**：默认 120 秒 TTL、上限 256 条，同时覆盖 `search` 与 `read`；并发相同请求自动单飞合并，失败不缓存。
 - **前台配置表单**：在 DSH 的 **Plugins** 页本插件详情中可直接调整 3 项参数，保存后原地生效，无需重启。
-- **极致精简**：核心 + Host 插件 + Client 表单总计约 355 行代码，零第三方运行时依赖（仅声明 DSH 宿主可选 `peerDependencies`），预构建产物 `lib/` 随仓库提供，支持 Git 免构建直装。
+- **双入口**：DSH 和 MCP 共用工具定义和检索逻辑，零第三方运行时依赖（仅声明 DSH 宿主可选 `peerDependencies`），预构建产物 `lib/` 随仓库提供，支持 Git 免构建直装。
 
 ## 快速安装（DSH 插件）
 
@@ -82,6 +82,10 @@
 
 ## 使用前提与限制
 
+- **检索范围**：关键词通过 HTTPS 查询参数发往 `vip.kingdee.com/api/search`。每词取第一页 10 条；整页无可读条目且 `last=false` 时仅追加第二页。只读知识、问答和文章，不返回课程。社区排序和收录范围不由插件控制。
+- **排查空结果**：先检查 `errors`、`product`，再尝试短关键词。指定产品线无命中时可显式传 `product: 0` 对照，需核对版本。缺少列表或有匹配却无可读结果时报告错误。按产品线和单个关键词复用非空命中，空结果或失败在下次调用时重查，不自动循环重试。
+- **长期使用**：不要提交客户名称、真实单号、凭据或未脱敏日志。插件不需要登录，不主动持久化搜索结果；宿主、模型提供方和上游可能留有记录。社区接口可能变更或限流，请遵守站点条款，遇到限流暂停请求。社区回答需对照产品版本和官方文档验证。
+
 - **Skill 可见性**：`kingdee-knowledge` skill 需要当前对话所选 preset 挂载了 `@deepseek-ai/dsh-tool-skill`（`standard`、`ptc`、`cordis` 支持；`minimal` 与 `chat` 不含 skill 工具，但仍可手动让 AI 调用 `kingdee_search` / `kingdee_read`）。
 - **版本要求**：Node.js `>= 22`，DSH `>= 0.3.0-rc.2 < 0.4.0-0`。
 - **失败策略**：上游报错、超时、关键词超过 7 个或单路超过 100 字符时直接返回明确错误，不静默降级、不自动编造链接。
@@ -90,7 +94,7 @@
 
 ```bash
 pnpm install
-pnpm build   # 编译 src/core.ts、src/index.ts 到 lib/（src/client.js 直接作为 ./client 入口）
+pnpm build   # 编译 src 下的 TypeScript 到 lib/（src/client.js 直接作为 ./client 入口）
 pnpm test    # 运行 Node 内置测试（mock 上游，零网络请求）
 ```
 

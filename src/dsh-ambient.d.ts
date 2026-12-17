@@ -8,6 +8,9 @@ declare module '@deepseek-ai/schemastery' {
   const z: any
   export default z
 }
+declare module 'node:fs' {
+  export function readFileSync(path: URL, encoding: 'utf8'): string
+}
 declare module 'node:readline' {
   export function createInterface(opts: { input: unknown; crlfDelay?: number }): {
     on(event: 'line', cb: (line: string) => void): void
