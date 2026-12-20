@@ -1,24 +1,22 @@
 {
   "name": "dsh-kingdee-knowledge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Minimal Kingdee Cloud community search and read plugin for DeepSeek Harness (TS core + DSH tools/skill + config form).",
   "type": "module",
   "main": "lib/index.js",
-  "bin": {
-    "dsh-kingdee-knowledge": "./lib/mcp.js"
-  },
   "icon": "./icon.svg",
   "exports": {
     ".": "./lib/index.js",
     "./core": "./lib/core.js",
-    "./mcp": "./lib/mcp.js",
     "./client": "./src/client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json"
   },
   "files": [
-    "lib/",
+    "lib/index.*",
+    "lib/core.*",
+    "lib/tools.*",
     "src/client.js",
     "cordis.patch.yml",
     "locale/",
@@ -27,7 +25,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "tsc && node -e \"import('node:fs').then(fs => fs.chmodSync('lib/mcp.js', 0o755))\"",
+    "build": "tsc",
     "test": "node --test test/*.test.mjs"
   },
   "engines": {

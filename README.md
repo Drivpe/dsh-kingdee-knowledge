@@ -10,7 +10,7 @@
 - **内置 `kingdee-knowledge` Skill**：自动引导 AI 识别金蝶产品线、按区分度拆词、先搜后读并附带原文链接。
 - **进程内内存缓存**：默认 120 秒 TTL、上限 256 条，同时覆盖 `search` 与 `read`；并发相同请求自动单飞合并，失败不缓存。
 - **前台配置表单**：在 DSH 的 **Plugins** 页本插件详情中可直接调整 3 项参数，保存后原地生效，无需重启。
-- **双入口**：DSH 和 MCP 共用工具定义和检索逻辑，零第三方运行时依赖（仅声明 DSH 宿主可选 `peerDependencies`），预构建产物 `lib/` 随仓库提供，支持 Git 免构建直装。
+- **免构建安装**：仓库自带编译产物，DSH 直接加载插件、内置技能和配置表单。
 
 ## 快速安装（DSH 插件）
 
@@ -24,41 +24,7 @@
 
 > 本地开发调试也可在 **Add plugin** 中直接填写本机仓库的绝对路径。
 
-## WorkBuddy / 通用 MCP 一键接入
-
-### 方式一：复制提示词让 AI 自动安装（最省事，推荐分发）
-
-直接把下面这段话发给同事，复制到 WorkBuddy（或 Claude Code / Cursor）对话框发送即可自动完成配置与验证：
-
-```text
-帮我安装并配置金蝶云社区检索工具（仓库 https://github.com/Drivpe/dsh-kingdee-knowledge）：
-1. 检查本机 Node.js（需要 >= 22）和 npx 是否可用，如未安装先引导我安装 Node.js 22+；
-2. 将 MCP Server `kingdee-knowledge` 写入我的 MCP 配置：command 为 `npx`，args 为 `["-y", "github:Drivpe/dsh-kingdee-knowledge"]`；
-3. 下载仓库里的 `SKILL.md`（https://raw.githubusercontent.com/Drivpe/dsh-kingdee-knowledge/main/SKILL.md）并导入为本地 Skill `kingdee-knowledge`；
-4. 完成后调用 `kingdee_search` 检索“凭证审核”验证安装是否生效。
-```
-
-### 方式二：手动粘贴 MCP 配置
-
-本包同时内置零依赖 stdio MCP 入口（`lib/mcp.js`），可在 WorkBuddy、Claude Code、Cursor 等支持 MCP 的客户端中免克隆一键接入，直接注册 `kingdee_search` 与 `kingdee_read` 两个工具：
-
-```json
-{
-  "mcpServers": {
-    "kingdee-knowledge": {
-      "command": "npx",
-      "args": ["-y", "github:Drivpe/dsh-kingdee-knowledge"],
-      "env": {
-        "KINGDEE_DEFAULT_PRODUCT_ID": "93",
-        "KINGDEE_CACHE_TTL_S": "120",
-        "KINGDEE_READ_MAX_CHARS": "16000"
-      }
-    }
-  }
-}
-```
-
-> `env` 为可选项，不填即使用上述默认值。建议配合仓库根目录的 [SKILL.md](./SKILL.md) 导入客户端 Skill，引导模型按产品线编号拆词并附带原文链接。
+> 从 0.2.0 起，本包仅作为 DSH 插件加载，不再提供命令行程序。原有 DSH 安装方式和配置不变。
 
 ## 前台配置项
 

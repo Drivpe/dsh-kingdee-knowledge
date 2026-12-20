@@ -1,8 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { spawn } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { clearCache, composeUrl, html2text, read, search } from '../lib/core.js'
 
@@ -276,46 +274,16 @@ test('host index.js exports Config and registers kingdee_search, kingdee_read, a
   const provider = providerFactory()
   const list = await provider.list()
   assert.equal(list[0].name, 'kingdee-knowledge')
+  assert.deepEqual(list[0].invocation, { modelInvocable: true, userInvocable: true })
   const def = await provider.get(list[0])
   assert.ok(def.content.includes('93'))
   assert.ok(def.content.startsWith('# 金蝶云社区检索规范'))
 })
 
-test('mcp.js handles initialize, ping, tools/list, and tools/call errors over stdio', async () => {
-  const mcpPath = fileURLToPath(new URL('../lib/mcp.js', import.meta.url))
-  const child = spawn(process.execPath, [mcpPath], { stdio: ['pipe', 'pipe', 'pipe'] })
-  const responses = []
-  let buf = ''
-  child.stdout.setEncoding('utf8')
-  child.stdout.on('data', chunk => {
-    buf += chunk
-    for (const line of buf.split('\n').slice(0, -1)) {
-      if (line.trim()) responses.push(JSON.parse(line))
-    }
-    buf = buf.slice(buf.lastIndexOf('\n') + 1)
-  })
-  const reqs = [
-    { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '0' } } },
-    { jsonrpc: '2.0', method: 'notifications/initialized' },
-    { jsonrpc: '2.0', id: 2, method: 'ping' },
-    { jsonrpc: '2.0', id: 3, method: 'tools/list' },
-    { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'kingdee_search', arguments: { keywords: ['1', '2', '3', '4', '5', '6', '7', '8'] } } },
-    { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'nonexistent', arguments: {} } },
-  ]
-  for (const r of reqs) child.stdin.write(`${JSON.stringify(r)}\n`)
-  child.stdin.end()
-  await new Promise((resolve, reject) => {
-    child.on('error', reject)
-    child.on('close', code => code === 0 ? resolve() : reject(new Error(`exit ${code}`)))
-  })
-  assert.equal(responses.length, 5)
-  const byId = new Map(responses.map(r => [r.id, r]))
-  assert.equal(byId.get(1).result.protocolVersion, '2025-03-26')
-  assert.equal(byId.get(1).result.serverInfo.name, 'dsh-kingdee-knowledge')
-  assert.deepEqual(byId.get(2).result, {})
-  assert.deepEqual(byId.get(3).result.tools.map(t => t.name), ['kingdee_search', 'kingdee_read'])
-  assert.deepEqual(byId.get(3).result.tools.map(t => t.inputSchema.required), [['keywords'], ['id', 'kind']])
-  assert.equal(byId.get(4).result.isError, true)
-  assert.match(byId.get(4).result.content[0].text, /TooManyKeywords/)
-  assert.equal(byId.get(5).error.code, -32602)
+test('package exposes the host and web client without a CLI', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.equal(pkg.exports['.'], './lib/index.js')
+  assert.equal(pkg.exports['./client'], './src/client.js')
+  assert.equal(pkg.bin, undefined)
+  assert.equal(pkg.exports['./mcp'], undefined)
 })
