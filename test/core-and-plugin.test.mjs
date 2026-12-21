@@ -251,7 +251,7 @@ test('client.js registers plugins.bundle.config slot for dsh-kingdee-knowledge',
   assert.equal(registered?.key, 'dsh-kingdee-knowledge')
 })
 
-test('host index.js exports Config and registers kingdee_search, kingdee_read, and skill', async () => {
+test('host index.js exports Config and registers kingdee_search, kingdee_read, and skill', async t => {
   const host = await import('../lib/index.js')
   assert.equal(host.name, 'kingdee-knowledge')
   assert.deepEqual(host.inject, ['tools', 'skills'])
@@ -263,8 +263,9 @@ test('host index.js exports Config and registers kingdee_search, kingdee_read, a
     tools: { register(t) { tools.push(t) } },
     skills: { registerProvider(fn) { providerFactory = fn } },
   }
+  let defaultProductId = 87
   host.apply(ctx, {
-    defaultProductId: { get: () => 87 },
+    defaultProductId: { get: () => defaultProductId },
     cacheTtlS: { get: () => 0 },
     readMaxChars: { get: () => 16000 },
   })
@@ -278,6 +279,20 @@ test('host index.js exports Config and registers kingdee_search, kingdee_read, a
   const def = await provider.get(list[0])
   assert.ok(def.content.includes('93'))
   assert.ok(def.content.startsWith('# 金蝶云社区检索规范'))
+
+  t.mock.method(globalThis, 'fetch', () => okJson({ content: [] }))
+  const [searchTool] = tools
+  const query = { keywords: ['员工和对应的岗位'] }
+  assert.deepEqual(searchTool.parameters.required, ['keywords'])
+  assert.equal((await searchTool.execute(query)).product, 87)
+  assert.equal((await searchTool.execute({ ...query, product: 0 })).product, 0)
+  assert.equal((await searchTool.execute(query)).product, 87)
+  defaultProductId = 1
+  assert.equal((await searchTool.execute(query)).product, 1)
+  assert.match(searchTool.parameters.properties.product.description, /省略/)
+  assert.match(list[0].description, /设置/)
+  assert.match(def.content, /不询问产品线或版本/)
+  assert.doesNotMatch(def.content, /不传即 93|指定产品线未召回时使用/)
 })
 
 test('package exposes the host and web client without a CLI', () => {
