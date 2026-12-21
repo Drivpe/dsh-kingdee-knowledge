@@ -13,7 +13,7 @@ export declare const TOOLS: readonly [{
             };
             readonly product: {
                 readonly type: "integer";
-                readonly description: "产品线编号：93(星空旗舰，初始默认)/87(苍穹)/1(星空企业版)/2(二开问答)/0(不过滤)";
+                readonly description: "未指定时省略，沿用设置，不询问产品线或版本。仅按用户明确要求临时覆盖：93 星空旗舰版、87 苍穹、1 星空企业版或标准版、2 二开问答、0 跨产品线。无结果时换词，不切换产品线。";
             };
         };
         readonly required: readonly ["keywords"];
