@@ -285,14 +285,19 @@ test('host index.js exports Config and registers kingdee_search, kingdee_read, a
   const query = { keywords: ['员工和对应的岗位'] }
   assert.deepEqual(searchTool.parameters.required, ['keywords'])
   assert.equal((await searchTool.execute(query)).product, 87)
+  assert.equal((await searchTool.execute({ ...query, product: 1 })).product, 1)
   assert.equal((await searchTool.execute({ ...query, product: 0 })).product, 0)
   assert.equal((await searchTool.execute(query)).product, 87)
   defaultProductId = 1
   assert.equal((await searchTool.execute(query)).product, 1)
-  assert.match(searchTool.parameters.properties.product.description, /省略/)
-  assert.match(list[0].description, /设置/)
-  assert.match(def.content, /不询问产品线或版本/)
-  assert.doesNotMatch(def.content, /不传即 93|指定产品线未召回时使用/)
+  const product = searchTool.parameters.properties.product.description
+  assert.match(product, /省略/)
+  for (const text of [product, list[0].description, def.content]) {
+    assert.match(text, /设置/)
+    assert.match(text, /不询问产品线或版本/)
+    assert.match(text, /搜不到.*时可自行换线/)
+  }
+  assert.match(def.content, /product: 0.*无需用户确认/)
 })
 
 test('package exposes the host and web client without a CLI', () => {
