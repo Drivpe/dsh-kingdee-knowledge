@@ -1,3 +1,4 @@
+import { type ReadDoc } from './page.js';
 export declare const VIP = "https://vip.kingdee.com";
 export type Kind = 'knowledge' | 'question' | 'article';
 export type FetchLike = (url: string, init?: RequestInit) => Promise<{
@@ -57,4 +58,9 @@ export declare function search(keywords: string | string[], opts?: CoreOpts & {
 }>;
 export declare function read(id: string, kind: Kind, opts?: CoreOpts & {
     maxChars?: number;
-}): Promise<any>;
+    offset?: number;
+    answerLimit?: number;
+}): Promise<ReadDoc & {
+    charTruncated?: true;
+    nextOffset?: number;
+}>;

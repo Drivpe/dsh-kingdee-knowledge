@@ -54,3 +54,20 @@ test('screenshots keep their position in the article and use an absolute URL', a
   assert.match(doc.contentText, /步骤\s*\[图1\]\s*效果/)
   assert.equal(doc.images[0].url, 'https://vip.kingdee.com/download/a.png')
 })
+
+test('answerLimit includes an accepted answer missing from page one and isolates cached selections', async () => {
+  const fetch = mock(url => {
+    if (url.includes('/answers?')) return { content: [{ id: '11' }, { id: '12' }] }
+    if (url.includes('/api/answers/')) return { description: '答' }
+    return { answers: 3, bestAnswer: [{ id: '22', description: '答' }] }
+  })
+  const one = await read('3', 'question', { fetch, answerLimit: 1 })
+  assert.deepEqual(one.answers.map(a => a.id), ['22'])
+  assert.equal(one.truncated, 'answer_limit')
+  const all = await read('3', 'question', { fetch })
+  assert.deepEqual(all.answers.map(a => a.id), ['22', '11', '12'])
+  assert.equal(all.truncated, undefined)
+  for (const options of [{ answerLimit: 6 }, { maxChars: -1 }, { offset: 1.5 }]) {
+    await assert.rejects(read('3', 'question', { fetch, ...options }), RangeError)
+  }
+})
