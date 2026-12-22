@@ -48,18 +48,6 @@
 | `2` | 星空侧二开问答专区 |
 | `0` | 不过滤产品线（跨产品检索时使用） |
 
-## 工具返回值（0.3.0）
-
-`kingdee_search` 默认返回 10 条，可用 `limit` 指定 1 至 30 条。多路命中按倒数排名融合，单个关键词对同帖只计一次 `1 / (60 + 排名)`，同分按首次出现顺序排列。`matched` 是返回的 `keywords` 数组中的下标，从 0 开始。`total` 只统计本次取到的去重候选，`returned` 是本页条数。`hasMore` 为真时保持关键词、产品不变，把 `nextOffset` 传给 `offset`。
-
-把搜索结果的 `type` 和 `id` 分别传给 `kingdee_read` 的 `kind` 和 `id`。ID 始终按字符串传递。`contentText` 中的 `[图1]` 和 `[链接1]` 分别指向同一段的 `images` 和 `references`，按 `index` 查找。工具只返回图片地址，不识别图中文字。有 `kind` 和 `id` 的引用可以直接续查。
-
-问答的 `answerLimit` 默认为 5，允许 1 至 5。`answers` 中每条回答带独立 `url`，采纳回答用 `bestAnswerId` 指向。`truncated: "answer_limit"` 表示还有其他回答，`upstream_error` 表示只拿到部分内容，原因见 `answersError`。
-
-`maxChars` 可临时降低阅读上限。出现 `charTruncated` 时，把 `nextOffset` 传给同一条目的 `offset`，保持 `answerLimit` 不变。偏移量按正文、回答、各自追问的文本顺序计算，单位为 UTF-16 码元。预算不足以容纳元数据和一个完整字符或图片链接时，请提高上限。翻页依赖相同的上游内容，缓存过期后内容可能变化。
-
-从 0.2.x 升级时，搜索不再返回 `questionBody`、`comments` 和 `supports`。问答的 `bestAnswer` 改为 `bestAnswerId`，正文只在 `answers` 中返回一次。`updatedAt` 使用 `YYYY-MM-DD`。`module` 表示业务模块，不再混入产品名称。
-
 ## 使用前提与限制
 
 - **检索范围**：关键词通过 HTTPS 查询参数发往 `vip.kingdee.com/api/search`。每词取第一页 10 条；整页无可读条目且 `last=false` 时仅追加第二页。只读知识、问答和文章，不返回课程。社区排序和收录范围不由插件控制。
