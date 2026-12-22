@@ -109,11 +109,10 @@ test('read question sorts adopted first, expands details, and clips by maxChars'
   assert.equal(res.truncated, 'upstream_error')
   assert.match(res.answersError, /UpstreamError 500/)
 
-  const clipped = await read('Q9', 'question', { fetch: fakeFetch, cacheTtlS: 0, maxChars: 120 })
-  assert.equal(clipped.charTruncated, true)
+  await assert.rejects(read('Q9', 'question', { fetch: fakeFetch, cacheTtlS: 0, maxChars: 120 }), RangeError)
 })
 
-test('read question preserves question and bestAnswer when page-1 answers fetch fails', async () => {
+test('read question preserves the accepted answer when the answers page fails', async () => {
   clearCache()
   const fakeFetch = async (url) => {
     if (url.endsWith('/api/questions/Q10')) {
@@ -130,9 +129,9 @@ test('read question preserves question and bestAnswer when page-1 answers fetch 
   const res = await read('Q10', 'question', { fetch: fakeFetch, cacheTtlS: 0 })
   assert.equal(res.title, '回答页失败测试')
   assert.equal(res.contentText, '问题正文')
-  assert.equal(res.bestAnswer?.id, 'B1')
+  assert.equal(res.bestAnswerId, 'B1')
   assert.equal(res.url, 'https://vip.kingdee.com/questions/Q10/answers/B1')
-  assert.deepEqual(res.answers, [])
+  assert.deepEqual(res.answers.map(a => a.contentText), ['最佳回答'])
   assert.equal(res.truncated, 'upstream_error')
   assert.match(res.answersError, /UpstreamError 503/)
 })
@@ -158,12 +157,13 @@ test('read supports knowledge and article kinds with charTruncated', async () =>
     }
     throw new Error(`unexpected url: ${url}`)
   }
-  const k = await read('K1', 'knowledge', { fetch: fakeFetch, cacheTtlS: 0, maxChars: 80 })
+  const k = await read('K1', 'knowledge', { fetch: fakeFetch, cacheTtlS: 0, maxChars: 280 })
   assert.equal(k.type, 'knowledge')
   assert.equal(k.url, 'https://vip.kingdee.com/knowledge/K1')
   assert.deepEqual(k.products, ['星空旗舰版'])
   assert.equal(k.charTruncated, true)
-  assert.ok(k.contentText.length <= 80)
+  assert.ok(k.contentText.length > 0)
+  assert.ok(JSON.stringify(k).length <= 280)
 
   const a = await read('AR1', 'article', { fetch: fakeFetch, cacheTtlS: 0 })
   assert.equal(a.type, 'article')
@@ -298,6 +298,26 @@ test('host index.js exports Config and registers kingdee_search, kingdee_read, a
     assert.match(text, /搜不到.*时可自行换线/)
   }
   assert.match(def.content, /product: 0.*无需用户确认/)
+})
+
+test('registered tools honor search offsets, read budgets and the configured cap', async t => {
+  const { apply } = await import('../lib/index.js')
+  const tools = []
+  apply({ tools: { register: tool => tools.push(tool) }, skills: { registerProvider() {} } }, { readMaxChars: 800, cacheTtlS: 0 })
+  const [find, open] = tools
+  t.mock.method(globalThis, 'fetch', url => okJson(url.includes('/api/search?')
+    ? { content: ['1', '2', '3'].map(id => ({ 'entity-type': 'Article', id })) }
+    : { content: '正文'.repeat(1000) }))
+  const page = await find.execute({ keywords: ['测试'], limit: 1, offset: 1 })
+  assert.deepEqual(page.results.map(r => r.id), ['2'])
+  assert.equal(page.nextOffset, 2)
+  const doc = { id: '2', kind: 'article' }
+  const first = await open.execute({ ...doc, maxChars: 400 })
+  const second = await open.execute({ ...doc, maxChars: 5000, offset: first.nextOffset })
+  assert.ok(JSON.stringify(first).length <= 400)
+  assert.ok(JSON.stringify(second).length <= 800)
+  assert.equal(second.nextOffset, first.nextOffset + second.contentText.length)
+  await assert.rejects(async () => open.execute({ ...doc, maxChars: 0 }), /maxChars/)
 })
 
 test('package exposes the host and web client without a CLI', () => {

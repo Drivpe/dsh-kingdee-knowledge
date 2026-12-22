@@ -1,3 +1,6 @@
+import { parseContent } from './content.js'
+import { pageRead, type ReadDoc } from './page.js'
+
 export const VIP = 'https://vip.kingdee.com'
 const HDRS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/152.0.0.0',
@@ -8,6 +11,7 @@ const MAX_KEYWORDS = 7
 const MAX_TEXT_LEN = 100
 const MAX_ANSWER_DETAILS = 5
 const CACHE_MAX = 256
+const COMMUNITY_UTC_OFFSET_MS = 8 * 3600_000
 
 export type Kind = 'knowledge' | 'question' | 'article'
 export type FetchLike = (url: string, init?: RequestInit) => Promise<{ ok: boolean; status: number; json(): Promise<any> }>
@@ -28,7 +32,32 @@ export function html2text(h: unknown): string {
 
 const isTrue = (v: unknown) => String(v ?? '').toLowerCase() === 'true'
 const titleOf = (...cs: unknown[]) => cs.map(c => (c == null ? '' : html2text(c).trim())).find(Boolean) ?? null
-const pickNames = (arr: any): string[] => (Array.isArray(arr) ? arr : []).map((x: any) => x?.name).filter(Boolean).slice(0, 3)
+type ProductInfo = { products: string[]; productIds?: number[]; module?: string }
+
+function productInfo(items: unknown, source: { moduleName?: string; productName?: string; productId?: unknown }): ProductInfo {
+  const names = new Set<string>(), ids = new Set<number>()
+  const module = String(source.moduleName ?? '').trim()
+  const direct = { name: source.productName, id: source.productId }
+  for (const entry of [...(Array.isArray(items) ? items : []), direct]) {
+    if (entry?.type && entry.type !== 'product') continue
+    const name = String(entry?.name ?? entry?.productName ?? '').trim()
+    const id = Number(entry?.productId ?? entry?.id)
+    if (name) names.add(name)
+    if (Number.isSafeInteger(id) && id > 0) ids.add(id)
+  }
+  return { products: [...names].slice(0, 3), ...(ids.size && { productIds: [...ids].slice(0, 3) }), ...(module && { module }) }
+}
+
+function formatDate(value: unknown): string | null {
+  const text = typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
+  if (/^[1-9]\d{9}(\d{3})?$/.test(text)) {
+    const ms = Number(text) * (text.length === 10 ? 1000 : 1)
+    return new Date(ms + COMMUNITY_UTC_OFFSET_MS).toISOString().slice(0, 10)
+  }
+  if (!/^\d{4}-\d{2}-\d{2}([T ]|$)/.test(text) || !Number.isFinite(Date.parse(text))) return null
+  const day = text.slice(0, 10)
+  return new Date(day).toISOString().startsWith(day) ? day : null
+}
 
 export function composeUrl(kind: Kind, id: unknown, answers?: Array<[unknown, boolean?]>): string | null {
   const sid = String(id ?? '').trim()
@@ -65,27 +94,40 @@ async function getJson(url: string, opts: CoreOpts): Promise<any> {
   return data
 }
 
-function normItem(item: any) {
+type SearchItem = ProductInfo & {
+  id: string; title: string | null; url: string | null; snippet: string | null; updatedAt?: string
+} & ({ type: 'knowledge' | 'article' } | {
+  type: 'question'; answerId: string | null; adopted: boolean; answersCount: number | null
+})
+
+type QuestionHit = Extract<SearchItem, { type: 'question' }>
+
+function mergeQuestion(prev: QuestionHit, next: QuestionHit): QuestionHit {
+  const preferNext = next.adopted !== prev.adopted ? next.adopted : !prev.answerId && next.answerId
+  const chosen = preferNext ? next : prev
+  return {
+    ...chosen, title: prev.title ?? next.title,
+    answersCount: prev.answersCount == null ? next.answersCount : Math.max(prev.answersCount, next.answersCount ?? 0),
+  }
+}
+
+function normItem(item: any): SearchItem | null {
   const kind = String(item?.['entity-type'] ?? '').normalize('NFKC').trim().toLowerCase()
-  const hl = item?.highlight ?? {}
-  const products = pickNames(item?.classifies)
+  if (kind !== 'knowledge' && kind !== 'article' && kind !== 'answer') return null
+  const hl = item.highlight ?? {}, q = item.question ?? {}
+  const source = kind === 'answer' ? { ...item, ...q } : item
+  const updatedAt = formatDate(source.updatedAt)
+  const meta = { ...productInfo(source.classifies ?? source.products, source), ...(updatedAt && { updatedAt }) }
   if (kind === 'knowledge' || kind === 'article') {
     const id = String((kind === 'knowledge' ? item.knowledgeId : null) ?? item.id ?? '').trim()
-    return { type: kind, id, title: titleOf(hl.title, item.title), url: composeUrl(kind, id), products,
-      snippet: html2text(hl.content ?? item.summary).slice(0, 400) || null, comments: item.comments ?? null,
-      ...(kind === 'article' ? { supports: item.supports ?? null } : {}) }
+    return { type: kind, id, title: titleOf(hl.title, item.title), url: composeUrl(kind, id), ...meta,
+      snippet: html2text(hl.content ?? item.summary).slice(0, 120) || null }
   }
-  if (kind === 'answer') {
-    const q = item.question ?? {}, id = String(item.questionId ?? q.id ?? '').trim(), aid = String(item.id ?? '')
-    const adopted = isTrue(item.isAdopt)
-    return { type: 'question' as const, id, title: titleOf(hl['question.title'], q.title, item.title),
-      url: composeUrl('question', id, [[aid, adopted]]),
-      snippet: html2text(hl.description ?? item.summary).slice(0, 400) || null,
-      questionBody: html2text(q.description).slice(0, 500) || null,
-      adopted, answersCount: q.answers ?? null, comments: item.comments ?? null,
-      products: products.length ? products : (q.moduleName ? [q.moduleName] : []) }
-  }
-  return null
+  const id = String(item.questionId ?? q.id ?? '').trim(), answerId = String(item.id ?? '').trim() || null
+  return { type: 'question', id, title: titleOf(hl['question.title'], q.title, item.title), ...meta,
+    answerId, url: composeUrl('question', id, [[answerId]]), adopted: isTrue(item.isAdopt),
+    snippet: html2text(hl.description ?? item.summary).slice(0, 120) || null,
+    answersCount: q.answers != null && Number.isSafeInteger(Number(q.answers)) ? Number(q.answers) : null }
 }
 
 function searchRoute(text: string, product: number, opts: CoreOpts) {
@@ -96,7 +138,8 @@ function searchRoute(text: string, product: number, opts: CoreOpts) {
       p.set('page', page)
       const data = await getJson(`${VIP}/api/search?${p}`, opts)
       if (!Array.isArray(data?.content)) throw new Error('InvalidSearchResponse: expected content array')
-      const items = data.content.map(normItem).filter((it: any) => it?.id)
+      const content: unknown[] = data.content
+      const items = content.map(normItem).filter((it): it is SearchItem => !!it?.id)
       if (items.length) return items
       if (page === '1' && data.last === false) continue
       if (page === '1' && !data.content.length && !Number(data.totalElements)) return []
@@ -106,7 +149,10 @@ function searchRoute(text: string, product: number, opts: CoreOpts) {
   }, items => items.length > 0)
 }
 
-export async function search(keywords: string | string[], opts: CoreOpts & { product?: number } = {}) {
+export async function search(keywords: string | string[], opts: CoreOpts & { product?: number; limit?: number; offset?: number } = {}) {
+  const { limit = 10, offset = 0 } = opts
+  if (!Number.isInteger(limit) || limit < 1 || limit > 30) throw new Error('limit must be an integer from 1 to 30')
+  if (!Number.isSafeInteger(offset) || offset < 0) throw new Error('offset must be a non-negative integer')
   const raw = (Array.isArray(keywords) ? keywords : [keywords]).map(k => String(k ?? '').trim()).filter(Boolean)
   const kws = [...new Set(raw)]
   if (!kws.length) throw new Error('keywords must not be empty')
@@ -116,89 +162,103 @@ export async function search(keywords: string | string[], opts: CoreOpts & { pro
   }
   const product = opts.product ?? 93
   const settled = await Promise.allSettled(kws.map(kw => searchRoute(kw, product, opts)))
-  const byKey = new Map<string, any>(), adoptedLinks = new Set<string>()
+  const byKey = new Map<string, { item: SearchItem; score: number; matched: number[] }>()
   const errors: Array<{ keyword: string; error: string }> = []
   settled.forEach((r, i) => {
     if (r.status === 'rejected') { errors.push({ keyword: kws[i], error: String(r.reason?.message ?? r.reason) }); return }
-    for (const it of r.value) {
-      const key = `${it.type}:${it.id}`, prev = byKey.get(key)
-      if (!prev) byKey.set(key, { ...it, products: [...it.products] })
-      if (it.adopted && it.url && !adoptedLinks.has(key)) {
-        byKey.get(key).url = it.url
-        adoptedLinks.add(key)
+    for (const [rank, it] of r.value.entries()) {
+      const key = `${it.type}:${it.id}`
+      let hit = byKey.get(key)
+      if (!hit) {
+        hit = { item: it, score: 0, matched: [] }
+        byKey.set(key, hit)
+      } else if (hit.item.type === 'question' && it.type === 'question') {
+        hit.item = mergeQuestion(hit.item, it)
       }
-      if (!prev) continue
-      if (it.type !== 'question') continue
-      prev.url ??= it.url
-      prev.adopted ||= it.adopted
-      for (const k of ['answersCount', 'comments']) prev[k] = Math.max(prev[k] ?? 0, it[k] ?? 0) || prev[k]
-      prev.snippet ??= it.snippet; prev.questionBody ??= it.questionBody
+      if (hit.matched.at(-1) !== i) {
+        hit.matched.push(i)
+        hit.score += 1 / (60 + rank + 1)
+      }
     }
   })
   if (errors.length === kws.length) throw new Error(errors[0].error)
-  return { keywords: kws, product, results: [...byKey.values()], ...(errors.length ? { errors } : {}) }
+  const results = [...byKey.values()].sort((a, b) => b.score - a.score).slice(offset, offset + limit)
+    .map(({ item, matched }) => ({ ...structuredClone(item), matched }))
+  const total = byKey.size, returned = results.length, hasMore = offset + returned < total
+  return { keywords: kws, product, total, returned, hasMore, nextOffset: hasMore ? offset + returned : null,
+    results, ...(errors.length ? { errors } : {}) }
 }
 
-const briefAnswer = (a: any) => ({
-  id: String(a?.id ?? ''), adopted: isTrue(a?.isAdopt), creator: a?.creator?.name ?? null,
-  contentText: html2text(a?.description ?? a?.summary ?? a?.content),
-  discussion: (a?.appendQuestionsAndAnswers ?? []).map((e: any) => ({
-    creator: e?.creator?.name ?? null, contentText: html2text(e?.content ?? e?.plainTextContent),
-  })).filter((e: any) => e.contentText),
-})
+interface AnswerSource {
+  id: string
+  isAdopt?: unknown
+  creator?: { name: string }
+  description?: string
+  content?: string
+  summary?: string
+  appendQuestionsAndAnswers?: { creator?: { name: string }; content?: string; plainTextContent?: string }[]
+}
 
-export async function read(id: string, kind: Kind, opts: CoreOpts & { maxChars?: number } = {}) {
+async function readQuestion(id: string, limit: number, opts: CoreOpts): Promise<ReadDoc> {
+  const url = `${VIP}/api/questions/${id}`
+  const q = await getJson(url, opts)
+  const byId = new Map<string, AnswerSource>()
+  const best = q.bestAnswer?.[0]
+  if (best?.id) byId.set(String(best.id), { ...best, isAdopt: true })
+  let answersError: string | undefined
+  try {
+    const page = await getJson(`${url}/answers?page=1&pageSize=20`, opts)
+    if (!Array.isArray(page?.content)) throw new Error('InvalidAnswersResponse: expected content array')
+    for (const row of page.content) {
+      if (!row?.id) continue
+      const key = String(row.id)
+      byId.set(key, { ...row, ...byId.get(key) })
+    }
+  } catch (error) {
+    answersError = error instanceof Error ? error.message : String(error)
+  }
+
+  const selected = [...byId].sort(([, a], [, b]) => Number(isTrue(b.isAdopt)) - Number(isTrue(a.isAdopt))).slice(0, limit)
+  const details = answersError ? [] : await Promise.allSettled(selected.map(([aid]) => getJson(`${VIP}/api/answers/${aid}`, opts)))
+  const answers = selected.map(([aid, row], i) => {
+    const result = details[i]
+    if (result?.status === 'rejected') answersError ??= String(result.reason?.message ?? result.reason)
+    const detail: AnswerSource | undefined = result?.status === 'fulfilled' ? result.value : undefined
+    const replies = detail?.appendQuestionsAndAnswers?.length ? detail.appendQuestionsAndAnswers : row.appendQuestionsAndAnswers
+    return {
+      id: aid, url: composeUrl('question', id, [[aid]]), adopted: isTrue(row.isAdopt),
+      creator: detail?.creator?.name ?? row.creator?.name ?? null,
+      ...parseContent(detail?.description || detail?.content || row.description || row.content || row.summary || detail?.summary),
+      discussion: (replies ?? []).map(reply => ({
+        creator: reply.creator?.name ?? null, ...parseContent(reply.content || reply.plainTextContent),
+      })).filter(reply => reply.contentText),
+    }
+  })
+  const bestAnswerId = answers.find(answer => answer.adopted)?.id
+  const answersTotal = q.answers ?? byId.size
+  return {
+    id, type: 'question', title: q.title ?? null, url: answers[0]?.url ?? null,
+    ...parseContent(q.description), ...productInfo(q.classifies, q), updatedAt: formatDate(q.updatedAt),
+    isSolved: q.isSolved ?? null, answersTotal, answers, ...(bestAnswerId && { bestAnswerId }),
+    ...(answersTotal > answers.length && { truncated: 'answer_limit' }),
+    ...(answersError && { truncated: 'upstream_error', answersError }),
+  }
+}
+
+export async function read(id: string, kind: Kind, opts: CoreOpts & { maxChars?: number; offset?: number; answerLimit?: number } = {}) {
   const sid = String(id ?? '').trim()
   if (!sid) throw new Error('id must not be empty')
   if (!['knowledge', 'question', 'article'].includes(kind)) throw new Error(`unsupported kind: ${kind}`)
-  const data = await cached(`r:${kind}:${sid}`, opts.cacheTtlS ?? 120, async () => {
-    if (kind === 'knowledge' || kind === 'article') {
-      const path = kind === 'knowledge' ? `/knowledgeapi/knowledge/${sid}` : `/api/articles/${sid}`
-      const doc = await getJson(`${VIP}${path}`, opts)
-      return { id: sid, type: kind, title: doc.title ?? null, url: composeUrl(kind, sid),
-        contentText: html2text(doc.content), products: pickNames(kind === 'knowledge' ? doc.products : doc.classifies),
-        updatedAt: doc.updatedAt ?? null }
-    }
-    const q = await getJson(`${VIP}/api/questions/${sid}`, opts)
-    const best = Array.isArray(q.bestAnswer) && q.bestAnswer[0] ? briefAnswer(q.bestAnswer[0]) : null
-    let answers: ReturnType<typeof briefAnswer>[] = [], truncated: string | undefined, answersError: string | undefined
-    try {
-      const page1 = await getJson(`${VIP}/api/questions/${sid}/answers?page=1&pageSize=20`, opts)
-      answers = (page1?.content ?? []).map(briefAnswer).sort((a: any, b: any) => Number(b.adopted) - Number(a.adopted))
-      if (answers.length > MAX_ANSWER_DETAILS) truncated = 'answer_limit'
-      const details = await Promise.allSettled(answers.slice(0, MAX_ANSWER_DETAILS).map(a => getJson(`${VIP}/api/answers/${a.id}`, opts)))
-      details.forEach((r, i) => {
-        if (r.status === 'rejected') {
-          truncated = 'upstream_error'
-          answersError ??= String(r.reason?.message ?? r.reason)
-          return
-        }
-        const detail = briefAnswer(r.value)
-        if (detail.contentText.length > answers[i].contentText.length) answers[i].contentText = detail.contentText
-        if (detail.discussion.length) answers[i].discussion = detail.discussion
-      })
-    } catch (err: any) {
-      truncated = 'upstream_error'
-      answersError = String(err?.message ?? err)
-    }
-    const cands: Array<[string, boolean]> = [...(best ? [[best.id, true] as [string, boolean]] : []), ...answers.map(a => [a.id, a.adopted] as [string, boolean])]
-    return { id: sid, type: 'question', title: q.title ?? null, url: composeUrl('question', sid, cands),
-      contentText: html2text(q.description), isSolved: q.isSolved ?? null, answersTotal: q.answers ?? answers.length,
-      ...(best ? { bestAnswer: best } : {}), answers, ...(truncated ? { truncated } : {}), ...(answersError ? { answersError } : {}) }
-  }, value => !('answersError' in value))
-  const maxChars = opts.maxChars ?? 16000
-  if (maxChars > 0 && JSON.stringify(data).length > maxChars) {
-    const out: any = { ...data, contentText: (data.contentText ?? '').slice(0, maxChars), charTruncated: true }
-    if (Array.isArray(out.answers)) {
-      out.answers = out.answers.map((a: any) => ({ ...a }))
-      while (out.answers.length > 1 && JSON.stringify(out).length > maxChars) out.answers.pop()
-      if (out.answers.length === 1 && JSON.stringify(out).length > maxChars) {
-        const excess = JSON.stringify(out).length - maxChars
-        out.answers[0].contentText = out.answers[0].contentText.slice(0, Math.max(0, out.answers[0].contentText.length - excess))
-        if (JSON.stringify(out).length > maxChars) out.answers.pop()
-      }
-    }
-    return out
-  }
-  return data
+  const { maxChars = 16000, offset = 0, answerLimit = MAX_ANSWER_DETAILS } = opts
+  if (!Number.isInteger(answerLimit) || answerLimit < 1 || answerLimit > MAX_ANSWER_DETAILS) throw new RangeError('answerLimit must be 1-5')
+  const key = kind === 'question' ? `r:question:${sid}:${answerLimit}` : `r:${kind}:${sid}`
+  const data = await cached<ReadDoc>(key, opts.cacheTtlS ?? 120, async () => {
+    if (kind === 'question') return readQuestion(sid, answerLimit, opts)
+    const path = kind === 'knowledge' ? `/knowledgeapi/knowledge/${sid}` : `/api/articles/${sid}`
+    const doc = await getJson(`${VIP}${path}`, opts)
+    return { id: sid, type: kind, title: doc.title ?? null, url: composeUrl(kind, sid),
+      ...parseContent(doc.content), ...productInfo(kind === 'knowledge' ? doc.products : doc.classifies, doc),
+      updatedAt: formatDate(doc.updatedAt) }
+  }, value => !value.answersError)
+  return pageRead(data, offset, maxChars)
 }

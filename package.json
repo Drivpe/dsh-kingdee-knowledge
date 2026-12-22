@@ -1,6 +1,6 @@
 {
   "name": "dsh-kingdee-knowledge",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Minimal Kingdee Cloud community search and read plugin for DeepSeek Harness (TS core + DSH tools/skill + config form).",
   "type": "module",
   "main": "lib/index.js",
@@ -16,6 +16,8 @@
   "files": [
     "lib/index.*",
     "lib/core.*",
+    "lib/content.*",
+    "lib/page.*",
     "lib/tools.*",
     "src/client.js",
     "cordis.patch.yml",

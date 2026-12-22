@@ -31,8 +31,15 @@ export function apply(ctx: any, config: any = {}): void {
       name, description, parameters,
       output: { schema: { type: 'json' }, render: (_args: any, value: any) => [{ type: 'text', text: JSON.stringify(value) }] },
       execute: name === 'kingdee_search'
-        ? (a: { keywords: string[]; product?: number }) => search(a.keywords, { product: a.product ?? readCfg(config.defaultProductId, 93), cacheTtlS: ttl() })
-        : (a: { id: string; kind: Kind }) => read(a.id, a.kind, { cacheTtlS: ttl(), maxChars: readCfg(config.readMaxChars, 16000) }),
+        ? (a: { keywords: string[]; product?: number; limit?: number; offset?: number }) => search(a.keywords, {
+            product: a.product ?? readCfg(config.defaultProductId, 93), cacheTtlS: ttl(), limit: a.limit, offset: a.offset,
+          })
+        : (a: { id: string; kind: Kind; offset?: number; maxChars?: number; answerLimit?: number }) => {
+            const cap = readCfg(config.readMaxChars, 16000)
+            if (a.maxChars !== undefined && (!Number.isSafeInteger(a.maxChars) || a.maxChars < 1)) throw new RangeError('maxChars must be positive')
+            const maxChars = cap > 0 ? Math.min(cap, a.maxChars ?? cap) : a.maxChars ?? cap
+            return read(a.id, a.kind, { cacheTtlS: ttl(), maxChars, offset: a.offset, answerLimit: a.answerLimit })
+          },
     }))
   }
 
